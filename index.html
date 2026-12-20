@@ -1,0 +1,87 @@
+cd /mnt/user-data/outputs && python3 - <<'EOF'
+p='new-year-2027.html'
+s=open(p,encoding='utf-8').read()
+def rep(a,b):
+    global s
+    assert s.count(a)==1,a[:40]
+    s=s.replace(a,b)
+
+# CSS
+rep("@media (prefers-reduced-motion","""#lock input{width:200px;text-align:center;font:inherit;font-size:18px;letter-spacing:.3em;padding:10px;border:0;border-bottom:1px solid var(--rose);background:rgba(255,255,255,.6);border-radius:8px 8px 0 0;color:var(--ink);outline:none}
+#lock .lk{font-size:34px;margin-bottom:6px}
+#lock.bad input{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#lerr{color:var(--rose);font-size:12px;min-height:16px;margin:10px 0 0}
+.thumbs{display:flex;gap:12px;margin-top:16px}
+.th{width:48px;height:48px;border-radius:50%;border:2px dashed var(--rose);display:grid;place-items:center;overflow:hidden;cursor:pointer;color:var(--rose);font-size:20px;background:rgba(255,255,255,.5)}
+.th img{display:none;width:100%;height:100%;object-fit:cover}
+.th.has{border-style:solid;border-color:#fff}
+.th.has img{display:block}.th.has span{display:none}
+#mpick{position:absolute;top:2px;left:12px;z-index:21;font-size:16px;padding:8px;color:var(--soft);cursor:pointer}
+.nopick .thumbs,.nopick #mpick{display:none}
+@media (prefers-reduced-motion""")
+
+# HTML: music picker + lock
+rep('<button id="mute" aria-label="Sound on or off">♪</button>','''<label id="mpick" title="Choose music">♫<input id="mfile" type="file" accept="audio/*" hidden></label>
+<button id="mute" aria-label="Sound on or off">♪</button>
+
+<!-- lock -->
+<section class="scr on" id="lock">
+  <p class="script lk">♥</p>
+  <p class="kicker" id="lhint">Enter the password</p>
+  <input id="pw" type="password" autocomplete="off" aria-label="Password" inputmode="text">
+  <p id="lerr"></p>
+  <button class="btn show" id="unlock">Open</button>
+</section>''')
+
+# HTML: photo screen
+a=s.index('<!-- 3 photo -->'); b=s.index('<!-- 4 cards -->')
+s=s[:a]+'''<!-- 3 photo -->
+<section class="scr" id="s2">
+  <p class="kicker">Moments of 2026</p>
+  <div class="arch" id="arch"><img id="pic" alt="Memory photo"><span id="phint">Tap a circle below to add a photo</span></div>
+  <div class="thumbs" id="thumbs"></div>
+  <p class="cap">my favourite sight</p>
+  <button class="btn show" id="b2">Continue</button>
+</section>
+
+'''+s[b:]
+rep(".arch{width:200px;height:250px;border-radius:100px 100px 6px 6px;border:5px solid #fff;overflow:hidden;background:linear-gradient(160deg,#f7c9d4,#fbe7a8);display:grid;place-items:center;cursor:pointer;",".arch{width:200px;height:250px;border-radius:100px 100px 6px 6px;border:5px solid #fff;overflow:hidden;background:linear-gradient(160deg,#f7c9d4,#fbe7a8);display:grid;place-items:center;")
+
+# JS config
+rep('  to:"Amna", from:"Abu Bakhar", year:2027,','''  to:"Amna", from:"Abu Bakhar", year:2027,
+  password:"2027",                 // yahan apna password likhein
+  passHint:"Enter the password",   // password screen ka text
+  photos:["","",""],               // e.g. ["photo1.jpg","photo2.jpg","photo3.jpg"] (GitHub repo mein rakhi files)
+  music:"",                        // e.g. "music.mp3" (GitHub repo mein rakhi file)
+  showPickers:true,                // final site ke liye false kar dein (photo/music buttons chhup jayenge)''')
+
+# mute -> audio
+rep("$('#mute').onclick=()=>{muted=!muted;$('#mute').style.opacity=muted?.35:1;beep(520)};","""const bgm=new Audio();bgm.loop=true;bgm.volume=.5;if(C.music)bgm.src=C.music;
+$('#mute').onclick=()=>{muted=!muted;bgm.muted=muted;$('#mute').style.opacity=muted?.35:1;beep(520)};
+$('#mfile').onchange=e=>{const f=e.target.files[0];if(!f)return;bgm.src=URL.createObjectURL(f);if(cur>=0)bgm.play().catch(()=>{})};
+if(!C.showPickers)document.body.classList.add('nopick');""")
+rep("$$('.scr').forEach((s,k)=>s.classList.toggle('on',k===i))","$$('.scr:not(#lock)').forEach((s,k)=>s.classList.toggle('on',k===i))")
+
+# photo JS
+a=s.index('// 2 photo'); b=s.index("$('#b2').onclick=()=>go(3);")
+s=s[:a]+'''// 2 photo (3 slots)
+(function(){const srcs=[...C.photos],pic=$('#pic'),th=$('#thumbs');let idx=0;
+  const filled=()=>[0,1,2].filter(i=>srcs[i]);
+  function showPic(){if(!srcs[idx])return;pic.src=srcs[idx];pic.style.display='block';$('#phint').style.display='none'}
+  for(let i=0;i<3;i++){const l=document.createElement('label');l.className='th';l.setAttribute('aria-label','Photo '+(i+1));l.innerHTML='<span>+</span><img alt=""><input type="file" accept="image/*" hidden>';
+    const im=l.querySelector('img');if(srcs[i]){im.src=srcs[i];l.classList.add('has')}
+    l.querySelector('input').onchange=e=>{const f=e.target.files[0];if(!f)return;srcs[i]=URL.createObjectURL(f);im.src=srcs[i];l.classList.add('has');idx=i;showPic()};th.appendChild(l)}
+  idx=filled()[0]??0;showPic();
+  setInterval(()=>{const f=filled();if(f.length<2||cur!==2)return;idx=f[(f.indexOf(idx)+1)%f.length];showPic()},3000)})();
+'''+s[b:]
+
+# unlock logic
+rep("go(0);\n</script>","""function tryUnlock(){if($('#pw').value===C.password){$('#lock').classList.remove('on');if(bgm.src)bgm.play().catch(()=>{});beep(700);go(0)}else{const l=$('#lock');$('#lerr').textContent='Wrong password, try again';l.classList.remove('bad');void l.offsetWidth;l.classList.add('bad');$('#pw').select()}}
+$('#lhint').textContent=C.passHint;
+$('#unlock').onclick=tryUnlock;$('#pw').onkeydown=e=>{if(e.key==='Enter')tryUnlock()};
+</script>""")
+open(p,'w',encoding='utf-8').write(s)
+print(len(s))
+EOF
+node -e "const s=require('fs').readFileSync('new-year-2027.html','utf8');const m=s.match(/<script>([\s\S]*)<\/script>/)[1];new Function(m);console.log('js ok')" 2>&1 | tail -2
